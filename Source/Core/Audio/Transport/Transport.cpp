@@ -368,6 +368,31 @@ bool Transport::startRender(const URL &renderTarget,
         thumbnailResolution);
 }
 
+bool Transport::startRenderRange(const URL &renderTarget,
+    RenderFormat format, float startBeat, float endBeat, int thumbnailResolution)
+{
+    if (this->renderer->isRendering() || endBeat <= startBeat)
+    {
+        return false;
+    }
+
+    auto context = this->fillPlaybackContextAt(startBeat);
+
+    // Guard against RendererThread asserting when there are no events at/after startBeat
+    this->playbackCache.seekToTime(startBeat);
+    CachedMidiMessage firstMessage;
+    if (!this->playbackCache.getNextMessage(firstMessage))
+    {
+        return false;
+    }
+
+    context->playbackLoopMode = true;
+    context->endBeat = endBeat;
+    context->totalTimeMs = jmax(1.0, this->findTimeAt(endBeat) - context->startBeatTimeMs);
+
+    return this->renderer->startRendering(renderTarget, format, context, thumbnailResolution);
+}
+
 void Transport::stopRender()
 {
     if (!this->renderer->isRendering())

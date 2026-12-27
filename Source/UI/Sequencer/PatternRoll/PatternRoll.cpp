@@ -665,6 +665,23 @@ void PatternRoll::selectClip(const Clip &clip)
     }
 }
 
+void PatternRoll::selectClips(const Array<Clip> &clips, bool shouldDeselectAllOthers)
+{
+    if (shouldDeselectAllOthers)
+    {
+        this->deselectAll();
+    }
+
+    for (const auto &clip : clips)
+    {
+        auto it = this->clipComponents.find(clip);
+        if (it != this->clipComponents.end())
+        {
+            this->selectEvent(it->second.get(), false);
+        }
+    }
+}
+
 //===----------------------------------------------------------------------===//
 // SmoothZoomListener
 //===----------------------------------------------------------------------===//

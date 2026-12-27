@@ -3062,6 +3062,24 @@ SerializedData SequencerOperations::createPianoTrackTemplate(ProjectNode &projec
     return newNode->serialize();
 }
 
+SerializedData SequencerOperations::createEmptyPianoTrackTemplate(
+    const String &name, float beatPosition, const String &instrumentId, String &outTrackId)
+{
+    auto newNode = make<PianoTrackNode>(name);
+
+    // We need to have at least one clip on a pattern:
+    const Clip clip(newNode->getPattern(), beatPosition);
+    newNode->getPattern()->insert(clip, false);
+
+    Random r;
+    const auto colours = ColourIDs::getColoursList();
+    newNode->setTrackColour(colours[r.nextInt(colours.size())], false, dontSendNotification);
+    newNode->setTrackInstrumentId(instrumentId, false, dontSendNotification);
+
+    outTrackId = newNode->getTrackId();
+    return newNode->serialize();
+}
+
 SerializedData SequencerOperations::createAutoTrackTemplate(ProjectNode &project,
     const String &name, int controllerNumber, const String &instrumentId, String &outTrackId)
 {

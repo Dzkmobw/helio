@@ -79,6 +79,7 @@ public:
     void stopPlaybackAndRecording();
 
     bool startRender(const URL &renderTarget, RenderFormat format, int thumbnailResolution);
+    bool startRenderRange(const URL &renderTarget, RenderFormat format, float startBeat, float endBeat, int thumbnailResolution = 0);
     bool isRendering() const;
     void stopRender();
 

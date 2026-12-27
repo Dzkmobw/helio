@@ -38,6 +38,7 @@ public:
 
     void selectAll() override;
     void selectClip(const Clip &clip);
+    void selectClips(const Array<Clip> &clips, bool shouldDeselectAllOthers = true);
     int getNumRows() const noexcept;
 
     //===------------------------------------------------------------------===//

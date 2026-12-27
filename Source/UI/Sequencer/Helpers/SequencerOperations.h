@@ -176,6 +176,8 @@ struct SequencerOperations final
 
     static SerializedData createPianoTrackTemplate(ProjectNode &project,
         const String &name, float beatPosition, const String &instrumentId, String &outTrackId);
+    static SerializedData createEmptyPianoTrackTemplate(
+        const String &name, float beatPosition, const String &instrumentId, String &outTrackId);
     static SerializedData createAutoTrackTemplate(ProjectNode &project,
         const String &name, int controllerNumber, const String &instrumentId, String &outTrackId);
 
