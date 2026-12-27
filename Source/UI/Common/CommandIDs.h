@@ -315,6 +315,8 @@ namespace CommandIDs
         ScriptEditorFindNext            = 0x4766,
         ScriptEditorFindPrevious        = 0x4767,
 
+        ToggleAgentPanel                = 0x4770,
+
         YourNextCommandId               = 0x4800
     };
 

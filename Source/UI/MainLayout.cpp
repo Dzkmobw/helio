@@ -442,6 +442,14 @@ bool MainLayout::keyPressed(const KeyPress &key)
         return false;
     }
 
+#if JUCE_MAC
+    if (key == KeyPress('l', ModifierKeys::commandModifier, 0))
+    {
+        App::toggleAgentWindow();
+        return true;
+    }
+#endif
+
     if (this->hotkeyScheme->dispatchKeyPress(key,
         this, this->currentContent.getComponent()))
     {
@@ -544,6 +552,9 @@ void MainLayout::handleCommandMessage(int commandId)
         break;
     case CommandIDs::ShowNextPage:
         App::Workspace().navigateForwardIfPossible();
+        break;
+    case CommandIDs::ToggleAgentPanel:
+        App::toggleAgentWindow();
         break;
     case CommandIDs::CommandPalette:
         emitCommandPalette();

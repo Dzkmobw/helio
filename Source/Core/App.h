@@ -22,6 +22,8 @@ class Workspace;
 class MainWindow;
 class MainLayout;
 class HelioTheme;
+class AgentMiniWindow;
+namespace AgentEngine { class AgentRunner; }
 
 #include "Serializable.h"
 #include "UserInterfaceFlags.h"
@@ -74,6 +76,7 @@ public:
     static String translate(const String &plural, int64 number);
 
     static void recreateLayout();
+    static void toggleAgentWindow();
     static bool isWorkspaceInitialized() noexcept;
     static bool isOpenGLRendererEnabled() noexcept;
     static bool isUsingNativeTitleBar() noexcept;
@@ -116,6 +119,8 @@ private:
     UniquePointer<class HelioTheme> theme;
     UniquePointer<class Workspace> workspace;
     UniquePointer<class MainWindow> window;
+    UniquePointer<AgentEngine::AgentRunner> agentRunner;
+    UniquePointer<AgentMiniWindow> agentWindow;
 
 private:
 

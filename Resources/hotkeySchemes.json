@@ -40,6 +40,7 @@
   { "command": "BreadcrumbsMenu", "key": "Shift + /" },
 
   { "command": "ScriptEditor", "key": "Control + `" },
+  { "command": "ToggleAgentPanel", "key": "Command + L" },
   { "command": "ScriptEditor", "key": "Command + `" },
 
   { "command": "ShowPreviousPage", "key": "Command + Cursor Left" },

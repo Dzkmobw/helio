@@ -273,6 +273,7 @@ CommandIDs::Id CommandIDs::getIdForName(const String &command)
         CASE_FOR(ScriptEditorFind)
         CASE_FOR(ScriptEditorFindNext)
         CASE_FOR(ScriptEditorFindPrevious)
+        CASE_FOR(ToggleAgentPanel)
         default: return None;
     }
 }

@@ -31,6 +31,8 @@
 #include "ScaledComponentProxy.h"
 #include "Workspace.h"
 #include "RootNode.h"
+#include "AgentRunner.h"
+#include "AgentMiniWindow.h"
 
 //===----------------------------------------------------------------------===//
 // Window
@@ -595,6 +597,34 @@ bool App::isWorkspaceInitialized() noexcept
         self->workspace != nullptr && self->workspace->isInitialized();
 }
 
+void App::toggleAgentWindow()
+{
+    auto *self = static_cast<App *>(getInstance());
+    if (self == nullptr)
+    {
+        return;
+    }
+
+    if (self->agentRunner == nullptr)
+    {
+        self->agentRunner = make<AgentEngine::AgentRunner>();
+    }
+
+    if (self->agentWindow == nullptr)
+    {
+        self->agentWindow = make<AgentMiniWindow>(*self->agentRunner);
+        return;
+    }
+
+    const bool show = !self->agentWindow->isVisible();
+    self->agentWindow->setVisible(show);
+    if (show)
+    {
+        self->agentWindow->refreshUndoState();
+        self->agentWindow->toFront(true);
+    }
+}
+
 bool App::isUsingNativeTitleBar() noexcept
 {
 #if JUCE_WINDOWS || JUCE_LINUX
@@ -726,6 +756,13 @@ void App::shutdown()
         this->config->getUiFlags()->removeListener(this);
 
         DBG("Shutting down");
+
+        if (this->agentRunner != nullptr)
+        {
+            this->agentRunner->stop();
+        }
+        this->agentWindow = nullptr;
+        this->agentRunner = nullptr;
 
         this->window = nullptr;
 
