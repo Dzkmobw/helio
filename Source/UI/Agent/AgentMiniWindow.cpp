@@ -151,7 +151,8 @@ public:
         this->logEditor.setColour(TextEditor::backgroundColourId, Colour(0xff16171b));
         this->logEditor.setColour(TextEditor::textColourId, textCol);
         this->logEditor.setColour(TextEditor::outlineColourId, Colour(0xff343742));
-        this->logEditor.setFont(Font(Font::getDefaultMonospacedFontName(), 12.5f, Font::plain));
+        // Use default sans-serif font so HelioTheme's CJK-capable typeface is used (monospaced Menlo breaks CJK glyphs in JUCE 7.0.2).
+        this->logEditor.setFont(Font(13.5f));
         this->addAndMakeVisible(this->logEditor);
 
         // Composer
@@ -197,7 +198,7 @@ public:
 
         this->setColour(ResizableWindow::backgroundColourId, bg);
         this->updateControls();
-        this->setSize(480, 640);
+        this->setSize(540, 660);
     }
 
     ~ContentComponent() override
@@ -216,12 +217,12 @@ public:
 
         // Row 1: provider + buttons
         auto row1 = area.removeFromTop(28);
-        this->providerBox.setBounds(row1.removeFromLeft(160));
+        this->providerBox.setBounds(row1.removeFromLeft(170));
         row1.removeFromLeft(8);
-        this->followViewToggle.setBounds(row1.removeFromLeft(90));
-        this->undoTurnButton.setBounds(row1.removeFromRight(80));
+        this->followViewToggle.setBounds(row1.removeFromLeft(110));
+        this->undoTurnButton.setBounds(row1.removeFromRight(96));
         row1.removeFromRight(6);
-        this->resetButton.setBounds(row1.removeFromRight(64));
+        this->resetButton.setBounds(row1.removeFromRight(78));
 
         area.removeFromTop(6);
 
@@ -403,8 +404,8 @@ AgentMiniWindow::AgentMiniWindow(AgentEngine::AgentRunner &runner) :
     this->content = new ContentComponent(runner);
     this->setContentOwned(this->content, true);
     this->setResizable(true, true);
-    this->setResizeLimits(400, 420, 1200, 1200);
-    this->centreWithSize(480, 640);
+    this->setResizeLimits(480, 440, 1200, 1200);
+    this->centreWithSize(540, 660);
     this->setVisible(true);
 }
 
