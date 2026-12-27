@@ -23,6 +23,8 @@
 #include "AudioExporter.h"
 #include "TurnManager.h"
 #include "ContextBuilder.h"
+#include "LlmClient.h"
+#include "AgentLoop.h"
 
 #if JUCE_UNIT_TESTS
 
@@ -226,6 +228,224 @@ public:
             expect(clipStats.clippingSamples > 0);
 
             tmpDir.deleteRecursively();
+        }
+
+        beginTest("OpenAICompatibleClient: URL, request body, response parsing");
+        {
+            expectEquals(OpenAICompatibleClient::buildEndpointUrl("https://api.openai.com"),
+                String("https://api.openai.com/v1/chat/completions"));
+            expectEquals(OpenAICompatibleClient::buildEndpointUrl("https://proxy.local/v1/"),
+                String("https://proxy.local/v1/chat/completions"));
+            expectEquals(OpenAICompatibleClient::buildEndpointUrl("https://proxy.local/v1/chat/completions"),
+                String("https://proxy.local/v1/chat/completions"));
+
+            LlmConfig cfg;
+            cfg.provider = LlmConfig::Provider::OpenAICompatible;
+            cfg.model = "gpt-4o-mini";
+
+            Array<AgentMessage> msgs;
+            msgs.add(AgentMessage::userText("Write 4 bars"));
+            AgentMessage asst;
+            asst.role = AgentRole::Assistant;
+            asst.blocks.add(AgentContentBlock::makeText("Checking project."));
+            auto *inp = new DynamicObject();
+            inp->setProperty("bpm", 110);
+            asst.blocks.add(AgentContentBlock::makeToolUse("call_1", "set_tempo", var(inp)));
+            msgs.add(asst);
+            Array<AgentContentBlock> trs;
+            trs.add(AgentContentBlock::makeToolResult("call_1", "set project tempo to 110 BPM", false));
+            msgs.add(AgentMessage::toolResults(trs));
+
+            ToolRegistry reg;
+            reg.registerCoreTools();
+            const var reqBody = OpenAICompatibleClient::buildRequestBody(cfg, "sys prompt", msgs, reg.exportToolSchemas());
+            const String reqJson = JSON::toString(reqBody, true);
+            var reparsed;
+            expect(JSON::parse(reqJson, reparsed).wasOk());
+            expect(reqJson.contains("\"role\"") && reqJson.contains("\"system\""));
+            expect(reqJson.contains("\"tool_calls\""));
+            expect(reqJson.contains("\"tool_call_id\"") && reqJson.contains("\"call_1\""));
+            expect(reqJson.contains("\"type\"") && reqJson.contains("\"function\""));
+            expectEquals(reqBody["model"].toString(), String("gpt-4o-mini"));
+            expect(reqBody["messages"].getArray() != nullptr && reqBody["messages"].getArray()->size() == 4);
+
+            const String okResp = R"({
+                "usage": {"prompt_tokens": 120, "completion_tokens": 35},
+                "choices": [{
+                    "message": {
+                        "role": "assistant",
+                        "content": "Adding tempo now.",
+                        "tool_calls": [{
+                            "id": "call_99",
+                            "type": "function",
+                            "function": {"name": "set_tempo", "arguments": "{\"bpm\":100}"}
+                        }]
+                    }
+                }]
+            })";
+            const auto parsed = OpenAICompatibleClient::parseResponseBody(okResp, 200);
+            expect(parsed.ok);
+            expectEquals(parsed.inputTokens, 120);
+            expectEquals(parsed.outputTokens, 35);
+            expectEquals(parsed.text, String("Adding tempo now."));
+            expectEquals(parsed.toolUses.size(), 1);
+            expectEquals(parsed.toolUses.getReference(0).toolName, String("set_tempo"));
+            expectEquals(static_cast<int>(parsed.toolUses.getReference(0).toolInput["bpm"]), 100);
+
+            const auto errParsed = OpenAICompatibleClient::parseResponseBody(
+                R"({"error":{"message":"invalid api key"}})", 401);
+            expect(!errParsed.ok);
+            expect(errParsed.errorMessage.contains("401"));
+            expect(errParsed.errorMessage.contains("invalid api key"));
+        }
+
+        beginTest("AnthropicClient: URL, request body, response parsing");
+        {
+            expectEquals(AnthropicClient::buildEndpointUrl("https://api.anthropic.com"),
+                String("https://api.anthropic.com/v1/messages"));
+            expectEquals(AnthropicClient::buildEndpointUrl("https://gw.local/v1/"),
+                String("https://gw.local/v1/messages"));
+            expectEquals(AnthropicClient::buildEndpointUrl("https://gw.local/v1/messages"),
+                String("https://gw.local/v1/messages"));
+
+            LlmConfig cfg;
+            cfg.provider = LlmConfig::Provider::Anthropic;
+            cfg.model = "claude-sonnet-4-20250514";
+
+            Array<AgentMessage> msgs;
+            msgs.add(AgentMessage::userText("Add bass"));
+            AgentMessage asst;
+            asst.role = AgentRole::Assistant;
+            asst.blocks.add(AgentContentBlock::makeToolUse("tu_1", "get_project", var(new DynamicObject())));
+            msgs.add(asst);
+            Array<AgentContentBlock> trs;
+            trs.add(AgentContentBlock::makeToolResult("tu_1", "boom", true));
+            msgs.add(AgentMessage::toolResults(trs));
+
+            ToolRegistry reg;
+            reg.registerCoreTools();
+            const var reqBody = AnthropicClient::buildRequestBody(cfg, "sys", msgs, reg.exportToolSchemas());
+            const String reqJson = JSON::toString(reqBody, true);
+            var reparsed;
+            expect(JSON::parse(reqJson, reparsed).wasOk());
+            expectEquals(reqBody["system"].toString(), String("sys"));
+            expect(reqJson.contains("\"tool_use\""));
+            expect(reqJson.contains("\"tool_result\""));
+            expect(reqJson.contains("\"is_error\"") && reqJson.contains("true"));
+            expect(reqJson.contains("\"input_schema\""));
+            expect(reqBody["messages"].getArray() != nullptr && reqBody["messages"].getArray()->size() == 3);
+
+            const String okResp = R"({
+                "usage": {"input_tokens": 200, "output_tokens": 50},
+                "content": [
+                    {"type": "text", "text": "Creating track."},
+                    {"type": "tool_use", "id": "tu_7", "name": "create_track", "input": {"name": "Bass"}}
+                ]
+            })";
+            const auto parsed = AnthropicClient::parseResponseBody(okResp, 200);
+            expect(parsed.ok);
+            expectEquals(parsed.inputTokens, 200);
+            expectEquals(parsed.outputTokens, 50);
+            expectEquals(parsed.text, String("Creating track."));
+            expectEquals(parsed.toolUses.size(), 1);
+            expectEquals(parsed.toolUses.getReference(0).id, String("tu_7"));
+            expectEquals(parsed.toolUses.getReference(0).toolInput["name"].toString(), String("Bass"));
+        }
+
+        beginTest("AgentLoop: multi-step tool loop, maxTurns, abort orphan backfill");
+        {
+            struct ScriptedClient final : public LlmClient
+            {
+                Array<LlmResponse> queue;
+                int idx = 0;
+                std::function<void()> onSend;
+
+                LlmResponse sendMessage(const LlmConfig &, const String &,
+                    const Array<AgentMessage> &, const var &, std::atomic<bool> *) override
+                {
+                    if (this->onSend) this->onSend();
+                    if (this->idx < this->queue.size())
+                        return this->queue.getReference(this->idx++);
+                    LlmResponse done;
+                    done.ok = true;
+                    done.text = "Done!";
+                    return done;
+                }
+                void cancelActiveRequest() override {}
+            };
+
+            // 1. Multi-step tool execution -> Completed
+            ScriptedClient c1;
+            LlmResponse step1;
+            step1.ok = true;
+            step1.inputTokens = 10;
+            step1.outputTokens = 5;
+            step1.toolUses.add(AgentContentBlock::makeToolUse("id1", "set_tempo", var(new DynamicObject())));
+            c1.queue.add(step1);
+            LlmResponse step2;
+            step2.ok = true;
+            step2.inputTokens = 20;
+            step2.outputTokens = 10;
+            step2.text = "All set.";
+            c1.queue.add(step2);
+
+            Array<AgentMessage> history;
+            history.add(AgentMessage::userText("go"));
+            std::atomic<bool> cancel { false };
+            int toolRuns = 0;
+            const auto res1 = AgentLoop::run(c1, LlmConfig {}, "sys", history, var(),
+                [&](const String &, const var &) { toolRuns++; return AgentToolResult::ok("ok"); },
+                nullptr, &cancel);
+            expect(res1.terminal == LoopTerminal::Completed);
+            expectEquals(res1.turnsExecuted, 2);
+            expectEquals(res1.toolCallsExecuted, 1);
+            expectEquals(toolRuns, 1);
+            expectEquals(res1.totalInputTokens, 30);
+            expectEquals(res1.totalOutputTokens, 15);
+
+            // 2. Abort mid-tools backfills orphan tool_result blocks
+            ScriptedClient c2;
+            LlmResponse twoTools;
+            twoTools.ok = true;
+            twoTools.toolUses.add(AgentContentBlock::makeToolUse("tA", "tool_a", var(new DynamicObject())));
+            twoTools.toolUses.add(AgentContentBlock::makeToolUse("tB", "tool_b", var(new DynamicObject())));
+            c2.queue.add(twoTools);
+
+            Array<AgentMessage> h2;
+            h2.add(AgentMessage::userText("go"));
+            std::atomic<bool> cancel2 { false };
+            const auto res2 = AgentLoop::run(c2, LlmConfig {}, "sys", h2, var(),
+                [&](const String &, const var &) {
+                    cancel2.store(true); // cancel after first tool
+                    return AgentToolResult::ok("ran first");
+                },
+                nullptr, &cancel2);
+            expect(res2.terminal == LoopTerminal::AbortedTools);
+            expectEquals(res2.toolCallsExecuted, 1);
+            // Last message must be User message containing BOTH tA and backfilled error tB
+            expect(!h2.isEmpty());
+            const auto &lastMsg = h2.getReference(h2.size() - 1);
+            expect(lastMsg.role == AgentRole::User);
+            expectEquals(lastMsg.blocks.size(), 2);
+            expectEquals(lastMsg.blocks.getReference(0).id, String("tA"));
+            expect(!lastMsg.blocks.getReference(0).isError);
+            expectEquals(lastMsg.blocks.getReference(1).id, String("tB"));
+            expect(lastMsg.blocks.getReference(1).isError);
+
+            // 3. MaxTurns guard
+            ScriptedClient c3;
+            c3.queue.add(step1);
+            c3.queue.add(step1);
+            Array<AgentMessage> h3;
+            h3.add(AgentMessage::userText("loop"));
+            AgentLoopOptions opts;
+            opts.maxTurns = 1;
+            std::atomic<bool> cancel3 { false };
+            const auto res3 = AgentLoop::run(c3, LlmConfig {}, "sys", h3, var(),
+                [](const String &, const var &) { return AgentToolResult::ok("ok"); },
+                nullptr, &cancel3, opts);
+            expect(res3.terminal == LoopTerminal::MaxTurns);
+            expectEquals(res3.turnsExecuted, 1);
         }
     }
 };

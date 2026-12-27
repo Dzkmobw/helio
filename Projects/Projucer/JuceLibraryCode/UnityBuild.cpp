@@ -265,4 +265,8 @@
 #include "../../Source/Core/Agent/AudioExporter.cpp"
 #include "../../Source/Core/Agent/ToolRegistry.cpp"
 #include "../../Source/Core/Agent/Tools/AgentToolsCore.cpp"
+#include "../../Source/Core/Agent/LlmClient.cpp"
+#include "../../Source/Core/Agent/AgentLoop.cpp"
+#include "../../Source/Core/Agent/AgentRunner.cpp"
+#include "../../Source/UI/Agent/AgentMiniWindow.cpp"
 #include "../../Source/Core/Agent/AgentEngineTests.cpp"
