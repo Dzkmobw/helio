@@ -38,6 +38,11 @@ public:
     void init();
     void shutdown();
     bool isInitialized() const noexcept;
+
+#if JUCE_DEBUG
+    void initForSelfTest();
+    void shutdownForSelfTest();
+#endif
     void stopPlaybackForAllProjects(); // on app suspend / shutdown
 
     void selectTreeNodeOrDefault(const String &nodeId);

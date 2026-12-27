@@ -644,6 +644,21 @@ void App::initialise(const String &commandLine)
         this->theme->initResources();
         this->theme->initColours(this->config->getColourSchemes()->getCurrent());
 
+#if JUCE_DEBUG && !JUCE_UNIT_TESTS
+        if (commandLine.contains("--agent-engine-selftest"))
+        {
+            this->workspace = make<class Workspace>();
+            this->workspace->initForSelfTest();
+            extern int runAgentEngineSelfTestWrapper();
+            const int failures = runAgentEngineSelfTestWrapper();
+            this->workspace->shutdownForSelfTest();
+            this->workspace = nullptr;
+            this->setApplicationReturnValue(failures);
+            this->quit();
+            return;
+        }
+#endif
+
 #if JUCE_UNIT_TESTS
 
         DBG("===");

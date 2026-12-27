@@ -89,6 +89,32 @@ void Workspace::shutdown()
     }
 }
 
+#if JUCE_DEBUG
+void Workspace::initForSelfTest()
+{
+    if (!this->wasInitialized)
+    {
+        this->audioCore = make<AudioCore>();
+        this->audioCore->initRequiredInstruments();
+        this->audioCore->initFirstLaunchInstruments();
+        this->pluginManager = make<PluginScanner>();
+        this->treeRoot = make<RootNode>("Workspace");
+        this->wasInitialized = true;
+    }
+}
+
+void Workspace::shutdownForSelfTest()
+{
+    if (this->wasInitialized)
+    {
+        this->treeRoot = nullptr;
+        this->pluginManager = nullptr;
+        this->audioCore = nullptr;
+        this->wasInitialized = false;
+    }
+}
+#endif
+
 //===----------------------------------------------------------------------===//
 // Navigation history
 //===----------------------------------------------------------------------===//
